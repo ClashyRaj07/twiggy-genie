@@ -1,0 +1,23 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Raw dataset download (seed data is committed in its processed form only)
+*.zip
+
+# Local tooling, not part of the app
+.claude/
+.githooks/
+CLAUDE.md
+
+# Logs
+*.log
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
