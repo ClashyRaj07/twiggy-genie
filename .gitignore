@@ -12,6 +12,16 @@
 .claude/
 .githooks/
 CLAUDE.md
+.work/
+
+# Dependencies and build output
+node_modules/
+.next/
+next-env.d.ts
+dist/
+coverage/
+.vercel/
+*.tsbuildinfo
 
 # Logs
 *.log
