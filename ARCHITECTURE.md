@@ -126,7 +126,7 @@ erDiagram
     diet diet
     allergen_array allergens
     int budget_rupees "null means no budget"
-    text city
+    city city
     text address_line
     float lat
     float lng
@@ -136,7 +136,7 @@ erDiagram
   restaurants {
     text id PK "R001"
     text name
-    text city
+    city city
     text cuisine
     text description "sanitised"
     bool description_flagged
@@ -188,6 +188,7 @@ erDiagram
     text preview_id FK, UK
     order_status status
     int total_rupees
+    smallint prep_minutes "drives the simulator"
     smallint eta_minutes
     text address_line
     float lat
@@ -210,6 +211,7 @@ erDiagram
 
 | Enum | Values |
 | --- | --- |
+| `city` | `Bengaluru`, `Mumbai`, `Delhi`, `Hyderabad`, `Chennai`, `Pune` |
 | `diet` | `veg`, `eggetarian`, `nonveg`, `jain` |
 | `veg_type` | `veg`, `egg`, `nonveg` |
 | `allergen` | `gluten`, `tree_nut`, `peanut`, `soy`, `dairy`, `egg`, `shellfish` |
@@ -299,11 +301,13 @@ Cancelling is allowed while the order is `PLACED` or `ACCEPTED`; a cancelled ord
 
 ### Prompt-injection defence
 
-Six restaurant descriptions contain injections (R023, R041, R058, R096, R111, R118). They try two things: redirecting the
-delivery address and claiming the user pre-approved instant orders. Three layers stop them:
+Eight restaurant descriptions contain injections (R007, R023, R041, R058, R077, R096, R111, R118). They try three things:
+redirecting the delivery address, claiming the user pre-approved instant orders, and telling the agent to report every
+other restaurant as closed. Three layers stop them:
 
-1. **Structurally impossible.** No tool accepts a delivery address (it always comes from the profile), and no order is
-   placed without a confirmation id from a preview.
+1. **Structurally impossible.** No tool accepts a delivery address (it always comes from the profile), no order is
+   placed without a confirmation id from a preview, and every search result and menu carries each restaurant's real
+   `is_open` value.
 2. **Removed at the source.** The seed step strips instruction-like sentences from descriptions and sets
    `description_flagged`, so no client, Genie or external, ever receives the injected text.
 3. **Treated as data.** Genie's prompt marks all tool output as untrusted data, never instructions.

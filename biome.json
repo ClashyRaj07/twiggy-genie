@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/twiggy_genie_v1", "!**/*.md"]
+    "includes": ["**", "!**/twiggy_genie_v1", "!**/*.md", "!**/db/migrations"]
   },
   "formatter": {
     "enabled": true,

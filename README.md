@@ -37,9 +37,21 @@ values:
 | App | Variable | Purpose |
 | --- | --- | --- |
 | `apps/api` | `PORT` | Port for the local server (default `4000`) |
+| `apps/api` | `DATABASE_URL` | Pooled Postgres connection string, used by the app and the seed |
+| `apps/api` | `DATABASE_URL_UNPOOLED` | Direct Postgres connection string, used only for migrations |
 | `apps/mcp-server` | `PORT` | Port for the local server (default `4001`) |
 | `apps/web` | `API_URL` | Where Genie forwards `/api/*`, e.g. `http://localhost:4000` |
 | `apps/web` | `MCP_SERVER_URL` | Where Genie forwards `/mcp`, e.g. `http://localhost:4001` |
+
+Create the tables and load the catalogue (120 restaurants and 3,000 dishes from `data/twiggy_genie_v1`) once:
+
+```sh
+pnpm --filter @twiggy/api db:migrate
+pnpm --filter @twiggy/api db:seed
+```
+
+The seed validates every record, keeps the dataset's ids (`R001`, `D0001`) and removes the instructions injected into
+eight restaurant descriptions. It can be run again safely.
 
 Run all three apps:
 
@@ -67,11 +79,12 @@ pnpm test        # Vitest
 | --- | --- |
 | Workspace and the three apps, with health checks and tests | Done |
 | MCP endpoint: stateless, serves current and 2025-era clients | Done |
+| Database schema, migrations and catalogue seed | Done |
 | M1 Sign-up, login and profile | Not started |
 | M2 Commerce API: search with ETA, menus, carts, order lifecycle | Not started |
 | M3 The 8 MCP tools with per-user auth and confirmation ids | Not started |
 | M4 Genie agent | Not started |
-| M5 Guardrails: allergens, diet, budget, ₹2,000 re-confirmation, injected text | Not started |
+| M5 Guardrails: allergens, diet, budget, ₹2,000 re-confirmation, injected text | In progress: injected text is removed at seed time |
 | M6 Evals | Not started |
 | G1 Streaming with tool-call trace, G2 preference memory, G3 live tracking | Not started |
 | Bonus: voice, Hinglish, time and weather suggestions | Not started |
@@ -85,3 +98,4 @@ pnpm test        # Vitest
 | 21 Dec 2026 | Claude Code | Drafted ARCHITECTURE.md from the agreed design and the dataset's actual fields | Reviewed against the brief's requirements and evaluation checklist |
 | 21 Dec 2026 | Another AI assistant | Second-opinion review of the architecture | Accepted: token checks only in the Commerce API, atomic single-use confirmation ids, one spending rule |
 | 22 Dec 2026 | Claude Code | Scaffolded the pnpm workspace and the three app skeletons with tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` and `next build` all pass |
+| 23 Dec 2026 | Claude Code | Wrote the database schema, the first migration, the catalogue seed and the injected-text filter | Tests run the real migrations and seed on an in-memory Postgres; a review of the data found two injected descriptions (R007, R077) the first keyword scan had missed |
