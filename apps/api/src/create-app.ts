@@ -2,6 +2,8 @@ import express from "express";
 import type { Database } from "./db/client.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
+import { cartRoutes } from "./modules/cart/cart.routes.js";
+import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { restaurantsRoutes } from "./modules/restaurants/restaurants.routes.js";
 import { usersRoutes } from "./modules/users/users.routes.js";
 
@@ -16,7 +18,14 @@ export function createApp(dependencies: AppDependencies) {
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", service: "commerce-api" });
   });
-  app.use("/api", authRoutes(dependencies), usersRoutes(dependencies), restaurantsRoutes(dependencies));
+  app.use(
+    "/api",
+    authRoutes(dependencies),
+    usersRoutes(dependencies),
+    restaurantsRoutes(dependencies),
+    cartRoutes(dependencies),
+    ordersRoutes(dependencies),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

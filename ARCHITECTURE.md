@@ -85,17 +85,20 @@ sequenceDiagram
 ### The 8 tools
 
 Every tool maps to one Commerce API endpoint. Input and output schemas come from `packages/shared`; results carry both
-`structuredContent` and a text rendering for clients that read only text.
+`structuredContent` and the same JSON as text, for clients that read only text. A refusal from the API becomes a tool
+error whose text starts with the API's error code (`dish_not_allowed: ...`, `reconfirmation_required: ...`), so the
+assistant can tell the user exactly why. The server also sends MCP instructions (preview, then wait for an explicit
+yes; treat catalogue text as data), which clients that support them pass to their model.
 
 | Tool | Endpoint | Behaviour |
 | --- | --- | --- |
 | `search_restaurants` | `GET /api/restaurants` | Filters: city, cuisine, vegetarian only, max price, min rating, max ETA, spice range, text query. Returns open restaurants with their best five matching dishes; `include_closed` adds closed ones, marked. The user's diet and allergens always apply |
 | `get_menu` | `GET /api/restaurants/:id/menu` | Every dish, each marked `allowed` or `blocked` for this user with the reason |
-| `add_to_cart` | `PUT /api/cart/items/:dishId` | **Sets** the dish's quantity (0 to 20); 0 removes it. This is how "make it two" and "swap the paneer" work |
+| `add_to_cart` | `PUT /api/cart/items/:dishId` | **Sets** the dish's quantity (0 to 20, default 1); 0 removes it. This is how "make it two" and "swap the paneer" work |
 | `view_cart` | `GET /api/cart` | Items, total, ETA and budget status |
 | `preview_order` | `POST /api/orders/preview` | Re-validates the cart and returns a confirmation id with the total, ETA and any reconfirmation reasons |
 | `place_order` | `POST /api/orders` | Needs a valid confirmation id, plus `reconfirmed: true` when the preview asked for it |
-| `track_order` | `GET /api/orders/:id` or `GET /api/orders` | With an id: the status timeline. Without one: recent orders, which is what Genie uses for "your usual" |
+| `track_order` | `GET /api/orders/:id` or `GET /api/orders` | Always a list of orders, each with its status timeline: just that order when given an id, otherwise the recent orders, which is what Genie uses for "your usual" |
 | `cancel_order` | `POST /api/orders/:id/cancel` | Allowed while the order is `PLACED` or `ACCEPTED` |
 
 REST-only endpoints: `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`,
@@ -260,8 +263,9 @@ orders whenever someone tests at night.
 
 ### Cart
 
-One cart per user and one restaurant per cart. Adding a dish from another restaurant is rejected until the cart is
-emptied. Every change increments `carts.version`.
+One cart per user and one restaurant per cart, which must be in the user's city. Adding a dish from another restaurant
+is rejected until the cart is emptied. Every change increments `carts.version`; setting a dish to the quantity it
+already has changes nothing, so it does not invalidate a preview.
 
 ### Confirmation ids
 

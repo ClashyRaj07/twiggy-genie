@@ -1,14 +1,8 @@
-import { restaurantSearchSchema } from "@twiggy/shared";
+import { restaurantIdSchema, restaurantSearchSchema } from "@twiggy/shared";
 import { Router } from "express";
-import { z } from "zod";
 import type { AppDependencies } from "../../create-app.js";
 import { currentUser, requireUser } from "../../middleware/auth.js";
 import { getMenu, searchRestaurants } from "./restaurants.service.js";
-
-const restaurantId = z
-  .string()
-  .regex(/^r\d{3}$/i, "Restaurant ids look like R001")
-  .transform((id) => id.toUpperCase());
 
 export function restaurantsRoutes({ db, jwtSecret }: AppDependencies): Router {
   const router = Router();
@@ -19,7 +13,7 @@ export function restaurantsRoutes({ db, jwtSecret }: AppDependencies): Router {
   });
 
   router.get("/restaurants/:id/menu", signedIn, async (req, res) => {
-    res.json(await getMenu(db, currentUser(res), restaurantId.parse(req.params.id)));
+    res.json(await getMenu(db, currentUser(res), restaurantIdSchema.parse(req.params.id)));
   });
 
   return router;

@@ -22,24 +22,42 @@ export const citySchema = z.preprocess((value) => {
   return CITY_ALIASES[name] ?? CITIES.find((city) => city.toLowerCase() === name) ?? value;
 }, z.enum(CITIES));
 
+// Dataset ids in any casing: R001 to R120 and D0001 to D3000. A character class rather than the i flag, because
+// JSON Schema patterns, which MCP clients read, cannot carry regex flags.
+export const restaurantIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[Rr]\d{3}$/, "Restaurant ids look like R001")
+  .transform((id) => id.toUpperCase());
+
+export const dishIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[Dd]\d{4}$/, "Dish ids look like D0001")
+  .transform((id) => id.toUpperCase());
+
 // Query strings arrive as text, MCP tool arguments as JSON; both forms are accepted.
 const flag = z.preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean());
 
 export const restaurantSearchSchema = z
   .object({
-    city: citySchema,
-    cuisine: z.string().trim().min(1),
-    query: z.string().trim().min(1).max(100),
-    veg_only: flag,
-    max_price: z.coerce.number().int().positive(),
-    min_rating: z.coerce.number().min(0).max(5),
-    max_eta_minutes: z.coerce.number().int().positive(),
-    min_spice: z.coerce.number().int().min(0).max(5),
-    max_spice: z.coerce.number().int().min(0).max(5),
-    include_closed: flag,
+    city: citySchema.describe("City to search; defaults to the user's city"),
+    cuisine: z.string().trim().min(1).describe("Cuisine, for example North Indian or Chinese"),
+    query: z.string().trim().min(1).max(100).describe("Words to find in dish, restaurant or cuisine names"),
+    veg_only: flag.describe("Only vegetarian dishes. The user's own diet is always applied anyway"),
+    max_price: z.coerce.number().int().positive().describe("Highest price of a single dish, in rupees"),
+    min_rating: z.coerce.number().min(0).max(5).describe("Lowest restaurant rating, 0 to 5"),
+    max_eta_minutes: z.coerce
+      .number()
+      .int()
+      .positive()
+      .describe("Latest acceptable delivery time in minutes: the dish's prep time plus travel"),
+    min_spice: z.coerce.number().int().min(0).max(5).describe("Lowest spice level, 0 (mild) to 5 (very hot)"),
+    max_spice: z.coerce.number().int().min(0).max(5).describe("Highest spice level, 0 (mild) to 5 (very hot)"),
+    include_closed: flag.describe("Also list closed restaurants, marked is_open: false. They cannot take orders"),
   })
   .partial()
-  .extend({ limit: z.coerce.number().int().min(1).max(20).default(10) });
+  .extend({ limit: z.coerce.number().int().min(1).max(20).default(10).describe("Most restaurants to return") });
 
 export const dishSchema = z.object({
   id: z.string(),

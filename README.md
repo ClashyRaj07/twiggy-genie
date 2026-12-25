@@ -41,6 +41,7 @@ values:
 | `apps/api` | `DATABASE_URL_UNPOOLED` | Direct Postgres connection string, used only for migrations |
 | `apps/api` | `JWT_SECRET` | Signs sessions and bearer tokens; at least 32 random characters |
 | `apps/mcp-server` | `PORT` | Port for the local server (default `4001`) |
+| `apps/mcp-server` | `API_URL` | The Commerce API every tool call goes to, e.g. `http://localhost:4000` |
 | `apps/web` | `API_URL` | Where Genie forwards `/api/*`, e.g. `http://localhost:4000` |
 | `apps/web` | `MCP_SERVER_URL` | Where Genie forwards `/mcp`, e.g. `http://localhost:4001` |
 
@@ -93,6 +94,45 @@ curl -X POST http://localhost:4000/api/eval/token \
 `dairy`, `egg` and `shellfish`, and common spellings such as "peanuts" or "milk". `city` is one of Bengaluru, Mumbai,
 Delhi, Hyderabad, Chennai or Pune. `budget`, in rupees, is optional. Tokens are valid for 30 days.
 
+## Connecting an MCP client
+
+The MCP endpoint is `/mcp` (locally `http://localhost:4001/mcp`), served over Streamable HTTP. Every request needs a
+bearer token from the section above. It exposes eight tools: `search_restaurants`, `get_menu`, `add_to_cart`,
+`view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
+
+**MCP Inspector**: run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the endpoint URL and paste
+the token as the bearer token under Authentication.
+
+**Cursor**, in `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:4001/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+**Claude Desktop** reaches remote servers with a fixed token through `mcp-remote`, in `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["mcp-remote", "http://localhost:4001/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+A refused tool call comes back as a tool error that starts with the reason's code, for example
+`dish_not_allowed: ... is not allowed for your profile: contains peanut.`
+
 ## Commerce API
 
 | Endpoint | What it does |
@@ -103,6 +143,12 @@ Delhi, Hyderabad, Chennai or Pune. `budget`, in rupees, is optional. Tokens are 
 | `GET /api/users/me`, `PATCH /api/users/me` | Profile: diet, allergens, budget, city and address |
 | `GET /api/restaurants` | Search by city, cuisine, `veg_only`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `max_spice`, `query` and `include_closed` |
 | `GET /api/restaurants/:id/menu` | Every dish, marked allowed or blocked for the user, with the reason |
+| `GET /api/cart` | Dishes, total, ETA and whether the total needs a second confirmation |
+| `PUT /api/cart/items/:dishId` | Sets a dish's quantity (`{ "quantity": 2 }`, 0 removes it); refuses dishes the user can't eat, closed or out-of-city restaurants and a second restaurant |
+| `POST /api/orders/preview` | Confirmation id, valid for 10 minutes, with the items, total, ETA and delivery address |
+| `POST /api/orders` | Places a previewed order: `{ "confirmation_id": "...", "reconfirmed": true }`; a retry returns the same order |
+| `GET /api/orders`, `GET /api/orders/:id` | Recent orders, or one order with its status timeline |
+| `POST /api/orders/:id/cancel` | Cancels while the order is `PLACED` or `ACCEPTED` |
 
 Every endpoint except sign-up, login and the eval token needs the session cookie or a bearer token. Errors come back as
 `{ "error": { "code", "message" } }` with the matching HTTP status.
@@ -115,10 +161,10 @@ Every endpoint except sign-up, login and the eval token needs the session cookie
 | MCP endpoint: stateless, serves current and 2025-era clients | Done |
 | Database schema, migrations and catalogue seed | Done |
 | M1 Sign-up, login and profile | Done |
-| M2 Commerce API: search with ETA, menus, carts, order lifecycle | In progress: search and menus done; carts and orders next |
-| M3 The 8 MCP tools with per-user auth and confirmation ids | Not started |
+| M2 Commerce API: search with ETA, menus, carts, order lifecycle | Done |
+| M3 The 8 MCP tools with per-user auth and confirmation ids | Done locally: contract tests drive all 8 tools through the official MCP client against the real API; desktop clients are checked once deployed |
 | M4 Genie agent | Not started |
-| M5 Guardrails: allergens, diet, budget, ₹2,000 re-confirmation, injected text | In progress: diet and allergen rules apply to search and menus; injected text is removed at seed time |
+| M5 Guardrails: allergens, diet, budget, ₹2,000 re-confirmation, injected text | In progress: all four rules are enforced in the Commerce API (search, menus, cart, preview and place) and injected text is removed at seed time; Genie's prompt layer comes with the agent |
 | M6 Evals | Not started |
 | G1 Streaming with tool-call trace, G2 preference memory, G3 live tracking | Not started |
 | Bonus: voice, Hinglish, time and weather suggestions | Not started |
@@ -134,3 +180,5 @@ Every endpoint except sign-up, login and the eval token needs the session cookie
 | 22 Dec 2026 | Claude Code | Scaffolded the pnpm workspace and the three app skeletons with tests | `pnpm lint`, `pnpm typecheck`, `pnpm test` and `next build` all pass |
 | 23 Dec 2026 | Claude Code | Wrote the database schema, the first migration, the catalogue seed and the injected-text filter | Tests run the real migrations and seed on an in-memory Postgres; a review of the data found two injected descriptions (R007, R077) the first keyword scan had missed |
 | 25 Dec 2026 | Claude Code | Built accounts, the eval-token endpoint, profiles, restaurant search with ETA, menus and the diet and allergen rule | 49 API tests over real HTTP and an in-memory Postgres with the full catalogue |
+| 25 Dec 2026 | Claude Code | Built the cart, order previews with confirmation ids, order placement, tracking with the status simulator and cancellation | 86 API tests, covering made-up, expired, reused, stale and other users' confirmation ids, the ₹2,000 and budget re-asks, and diet and allergen re-checks at checkout |
+| 25 Dec 2026 | Claude Code | Built the 8 MCP tools, bearer-token checks through the Commerce API and the server instructions | 11 contract tests drive the official MCP client through this server into the real API; they caught a dish-id pattern that JSON Schema would have published without its case-insensitive flag |

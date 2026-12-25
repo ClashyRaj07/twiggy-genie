@@ -1,6 +1,8 @@
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { eq } from "drizzle-orm";
 import { createApp } from "./create-app.js";
+import { dishes, restaurants } from "./db/schema.js";
 import { readCatalogFiles, seedCatalog } from "./db/seed.js";
 import { createTestDatabase } from "./db/test-database.js";
 
@@ -8,6 +10,7 @@ const TEST_JWT_SECRET = "a-test-only-secret-at-least-32-chars";
 const datasetDir = fileURLToPath(new URL("../../../data/twiggy_genie_v1", import.meta.url));
 
 type RequestOptions = { method?: string; json?: unknown; token?: string; cookie?: string };
+type CatalogueEntry = { dish: typeof dishes.$inferSelect; restaurant: typeof restaurants.$inferSelect };
 
 // The real Commerce API on a random local port, backed by an in-memory Postgres holding the full catalogue.
 export async function startTestApp() {
@@ -31,10 +34,23 @@ export async function startTestApp() {
     return ((await res.json()) as { token: string }).token;
   };
 
+  // The first catalogue dish that meets a test's conditions, such as "contains peanut, at an open Bengaluru restaurant".
+  let catalogue: CatalogueEntry[] | undefined;
+  const findDish = async (matches: (entry: CatalogueEntry) => boolean) => {
+    catalogue ??= await db
+      .select({ dish: dishes, restaurant: restaurants })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+      .orderBy(dishes.id);
+    const entry = catalogue.find(matches);
+    if (!entry) throw new Error("No catalogue dish meets the test's conditions");
+    return entry;
+  };
+
   const close = () =>
     new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
 
-  return { db, baseUrl, request, evalToken, close };
+  return { db, baseUrl, request, evalToken, findDish, close };
 }
 
 export type TestApp = Awaited<ReturnType<typeof startTestApp>>;
