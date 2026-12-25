@@ -412,13 +412,46 @@ paths are checked through the forwarding with MCP Inspector on each deploy.
 
 ## Repository layout
 
+Code is grouped by domain: each folder holds the routes, logic, formatting and tests of one part of the business.
+There are no controller or repository layers.
+
 ```
 apps/
-  api/            Commerce API: src/index.ts, config/, db/, middleware/, modules/<feature>/, guardrails/, scripts/
-  mcp-server/     MCP server: src/index.ts, config/, tools/, api-client.ts
-  web/            Genie: src/app/, agent/, components/, lib/, config/, evals/
+  api/
+    scripts/              migrate.ts, seed.ts: command-line entry points
+    src/
+      index.ts            Vercel entry
+      create-app.ts       public routes, then one requireUser in front of everything else
+      errors.ts           AppError, typed with the shared error codes
+      config/             env.ts
+      db/                 client.ts, schema.ts (the whole data model), migrations/
+      middleware/         require-user.ts, error-handler.ts
+      guardrails/         every safety rule, enforced for every client:
+                          dietary-rules.ts, spending-limits.ts, order-eligibility.ts, prompt-injection.ts
+      modules/
+        auth/             sign-up, login, logout, session, eval token
+        users/            profile
+        catalog/          restaurants, dishes, search, menus, delivery ETA, dataset import
+        cart/             one cart per user, one restaurant per cart
+        orders/           checkout (confirmation ids), tracking, cancelling, the status simulator
+      testing/            the real app on an in-memory Postgres, exported as @twiggy/api/testing
+  mcp-server/
+    src/
+      index.ts            Vercel entry
+      create-app.ts       health, bearer-token check, /mcp
+      commerce-api.ts     typed client that forwards the caller's token
+      middleware/         require-bearer-token.ts
+      mcp/                create-mcp-server.ts, instructions.ts (the prompt), tool-result.ts
+        tools/            catalog.tools.ts, cart.tools.ts, orders.tools.ts
+      testing/            this server in front of the real API, with the official MCP client
+  web/                    Genie: src/app/, agent/, components/, config/
 packages/
-  shared/         Zod schemas shared by all three apps
+  shared/                 Zod contracts by domain: auth, profile, catalog, cart, orders, errors
 data/
-  twiggy_genie_v1/  the dataset as provided
+  twiggy_genie_v1/        the dataset as provided
 ```
+
+Files inside a domain are named `<domain>.<role>.ts` (`routes`, `service`, `mapper`, `tools`, `seed`, `test`) or, for
+one focused job, in plain kebab-case (`order-simulator.ts`, `delivery-eta.ts`). Dependencies point one way: routes call
+services, services use the database and the guardrails, and between domains orders depend on cart, which depends on
+catalog.

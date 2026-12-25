@@ -1,13 +1,14 @@
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { evalTokenResponseSchema } from "@twiggy/shared";
 import { eq } from "drizzle-orm";
-import { createApp } from "./create-app.js";
-import { dishes, restaurants } from "./db/schema.js";
-import { readCatalogFiles, seedCatalog } from "./db/seed.js";
-import { createTestDatabase } from "./db/test-database.js";
+import { createApp } from "../create-app.js";
+import { dishes, restaurants } from "../db/schema.js";
+import { readCatalogFiles, seedCatalog } from "../modules/catalog/catalog.seed.js";
+import { createTestDatabase } from "./test-database.js";
 
 const TEST_JWT_SECRET = "a-test-only-secret-at-least-32-chars";
-const datasetDir = fileURLToPath(new URL("../../../data/twiggy_genie_v1", import.meta.url));
+const datasetDir = fileURLToPath(new URL("../../../../data/twiggy_genie_v1", import.meta.url));
 
 type RequestOptions = { method?: string; json?: unknown; token?: string; cookie?: string };
 type CatalogueEntry = { dish: typeof dishes.$inferSelect; restaurant: typeof restaurants.$inferSelect };
@@ -31,7 +32,7 @@ export async function startTestApp() {
   // A fresh eval user, created the same way the automated tests create one.
   const evalToken = async (profile: Record<string, unknown>) => {
     const res = await request("/api/eval/token", { method: "POST", json: profile });
-    return ((await res.json()) as { token: string }).token;
+    return evalTokenResponseSchema.parse(await res.json()).token;
   };
 
   // The first catalogue dish that meets a test's conditions, such as "contains peanut, at an open Bengaluru restaurant".

@@ -3,9 +3,10 @@ import { and, count, eq, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { cartItems, carts, dishes, restaurants, type User } from "../../db/schema.js";
 import { AppError } from "../../errors.js";
-import { dishBlockReasons } from "../../guardrails/dietary.js";
-import { reconfirmationReasons } from "../../guardrails/spending.js";
-import { distanceKm, travelMinutes } from "../restaurants/eta.js";
+import { dishBlockReasons } from "../../guardrails/dietary-rules.js";
+import { assertCanOrder } from "../../guardrails/order-eligibility.js";
+import { reconfirmationReasons } from "../../guardrails/spending-limits.js";
+import { distanceKm, travelMinutes } from "../catalog/delivery-eta.js";
 
 type DishRow = typeof dishes.$inferSelect;
 type RestaurantRow = typeof restaurants.$inferSelect;
@@ -124,28 +125,4 @@ export async function setCartItem(db: Database, user: User, dishId: string, quan
   });
 
   return getCart(db, user);
-}
-
-// The ordering rules: checked when a dish is added, again at preview and again when the order is placed.
-export function assertCanOrder(user: User, restaurant: RestaurantRow, items: DishRow[]): void {
-  if (!restaurant.isOpen) {
-    throw new AppError(409, "restaurant_closed", `${restaurant.name} is closed and is not taking orders.`);
-  }
-  if (restaurant.city !== user.city) {
-    throw new AppError(
-      409,
-      "restaurant_out_of_area",
-      `${restaurant.name} is in ${restaurant.city}, but your delivery address is in ${user.city}.`,
-    );
-  }
-  for (const dish of items) {
-    const reasons = dishBlockReasons(user, dish);
-    if (reasons.length > 0) {
-      throw new AppError(
-        422,
-        "dish_not_allowed",
-        `${dish.name} (${dish.id}) is not allowed for your profile: ${reasons.join("; ")}.`,
-      );
-    }
-  }
 }

@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { type User, users } from "../../db/schema.js";
 import { AppError } from "../../errors.js";
-import { cityCentre } from "../restaurants/restaurants.service.js";
+import { cityCentre } from "../catalog/catalog.service.js";
 
 const BCRYPT_COST = 12;
 // Compared against when the email is unknown, so a failed login takes as long whether or not the account exists.

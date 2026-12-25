@@ -1,9 +1,10 @@
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import type { ErrorResponse } from "@twiggy/shared";
 import express from "express";
-import { requireBearerToken } from "./auth.js";
 import { commerceApi } from "./commerce-api.js";
-import { createTwiggyServer } from "./tools.js";
+import { createMcpServer } from "./mcp/create-mcp-server.js";
+import { requireBearerToken } from "./middleware/require-bearer-token.js";
 
 export type AppDependencies = { apiUrl: string };
 
@@ -15,7 +16,7 @@ export function createApp({ apiUrl }: AppDependencies) {
     createMcpHandler(
       ({ authInfo }) => {
         if (!authInfo) throw new Error("An MCP request reached the handler without a verified token");
-        return createTwiggyServer(commerceApi(apiUrl, authInfo.token));
+        return createMcpServer(commerceApi(apiUrl, authInfo.token));
       },
       { responseMode: "json" },
     ),
@@ -32,7 +33,8 @@ export function createApp({ apiUrl }: AppDependencies) {
   app.all("/mcp", requireBearerToken(apiUrl), (req, res) => mcpHandler(req, res));
 
   app.use((req, res) => {
-    res.status(404).json({ error: { code: "not_found", message: `No route for ${req.method} ${req.path}` } });
+    const body: ErrorResponse = { error: { code: "not_found", message: `No route for ${req.method} ${req.path}` } };
+    res.status(404).json(body);
   });
 
   return app;

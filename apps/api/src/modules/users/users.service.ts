@@ -2,7 +2,7 @@ import type { Profile, ProfileUpdate } from "@twiggy/shared";
 import { eq } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { type User, users } from "../../db/schema.js";
-import { cityCentre } from "../restaurants/restaurants.service.js";
+import { cityCentre } from "../catalog/catalog.service.js";
 
 export function toProfile(user: User): Profile {
   return {

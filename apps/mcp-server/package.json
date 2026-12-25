@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
+    "@twiggy/api": "workspace:^",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "tsx": "^4.23.16",

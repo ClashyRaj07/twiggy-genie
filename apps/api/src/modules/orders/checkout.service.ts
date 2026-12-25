@@ -4,9 +4,11 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { cartItems, carts, orderEvents, orderItems, orderPreviews, orders, type User } from "../../db/schema.js";
 import { AppError } from "../../errors.js";
-import { reconfirmationReasons } from "../../guardrails/spending.js";
-import { assertCanOrder, loadCart } from "../cart/cart.service.js";
-import { getOrder, toOrderItem } from "./orders.service.js";
+import { assertCanOrder } from "../../guardrails/order-eligibility.js";
+import { reconfirmationReasons } from "../../guardrails/spending-limits.js";
+import { loadCart } from "../cart/cart.service.js";
+import { toOrderItem } from "./orders.mapper.js";
+import { getOrder } from "./orders.service.js";
 
 const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
 

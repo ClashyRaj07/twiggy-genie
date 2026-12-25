@@ -1,6 +1,6 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
+import { type ErrorResponse, sessionResponseSchema } from "@twiggy/shared";
 import type { Response as ExpressResponse, RequestHandler } from "express";
-import { z } from "zod";
 
 declare global {
   namespace Express {
@@ -10,8 +10,6 @@ declare global {
     }
   }
 }
-
-const sessionSchema = z.object({ user_id: z.uuid() });
 
 // Every MCP request must carry a Twiggy bearer token. The Commerce API is the only judge of whether it is valid, so
 // this server never holds the signing secret.
@@ -39,19 +37,23 @@ export function requireBearerToken(apiUrl: string): RequestHandler {
       return;
     }
 
-    const { user_id } = sessionSchema.parse(await session.json());
+    const { user_id } = sessionResponseSchema.parse(await session.json());
     req.auth = { token, clientId: user_id, scopes: [] };
     next();
   };
 }
 
 function unauthorized(res: ExpressResponse, message: string, error?: "invalid_token") {
+  const body: ErrorResponse = { error: { code: "unauthorized", message } };
   res
     .status(401)
     .set("WWW-Authenticate", error ? `Bearer realm="twiggy", error="${error}"` : 'Bearer realm="twiggy"')
-    .json({ error: { code: "unauthorized", message } });
+    .json(body);
 }
 
 function unavailable(res: ExpressResponse) {
-  res.status(502).json({ error: { code: "commerce_api_unavailable", message: "Twiggy is not reachable right now." } });
+  const body: ErrorResponse = {
+    error: { code: "commerce_api_unavailable", message: "Twiggy is not reachable right now." },
+  };
+  res.status(502).json(body);
 }

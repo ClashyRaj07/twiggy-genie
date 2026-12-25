@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { createDatabase } from "../src/db/client.js";
-import { readCatalogFiles, seedCatalog } from "../src/db/seed.js";
+import { readCatalogFiles, seedCatalog } from "../src/modules/catalog/catalog.seed.js";
 
 const { DATABASE_URL } = z.object({ DATABASE_URL: z.url() }).parse(process.env);
 const datasetDir = fileURLToPath(new URL("../../../data/twiggy_genie_v1", import.meta.url));

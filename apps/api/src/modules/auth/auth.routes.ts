@@ -1,12 +1,19 @@
-import { evalTokenRequestSchema, loginRequestSchema, signupRequestSchema } from "@twiggy/shared";
+import {
+  type EvalTokenResponse,
+  evalTokenRequestSchema,
+  loginRequestSchema,
+  type SessionResponse,
+  signupRequestSchema,
+} from "@twiggy/shared";
 import { type Response, Router } from "express";
 import type { AppDependencies } from "../../create-app.js";
 import type { User } from "../../db/schema.js";
-import { currentUser, requireUser, SESSION_COOKIE } from "../../middleware/auth.js";
+import { currentUser, SESSION_COOKIE } from "../../middleware/require-user.js";
 import { toProfile } from "../users/users.service.js";
 import { createEvalUser, login, revokeTokens, signup } from "./auth.service.js";
 import { BEARER_TTL_SECONDS, SESSION_TTL_SECONDS, signToken } from "./tokens.js";
 
+// The only endpoints open without a token: they are how a token is obtained.
 export function authRoutes({ db, jwtSecret }: AppDependencies): Router {
   const router = Router();
 
@@ -32,21 +39,30 @@ export function authRoutes({ db, jwtSecret }: AppDependencies): Router {
     res.json(toProfile(user));
   });
 
-  router.post("/auth/logout", requireUser(db, jwtSecret), async (_req, res) => {
+  // Required contract: a fresh user with the given profile and a bearer token usable on /mcp.
+  router.post("/eval/token", async (req, res) => {
+    const user = await createEvalUser(db, evalTokenRequestSchema.parse(req.body));
+    const body: EvalTokenResponse = { token: await signToken(jwtSecret, user, BEARER_TTL_SECONDS) };
+    res.json(body);
+  });
+
+  return router;
+}
+
+// Endpoints about the caller's own token; mounted behind requireUser.
+export function sessionRoutes({ db }: AppDependencies): Router {
+  const router = Router();
+
+  router.post("/auth/logout", async (_req, res) => {
     await revokeTokens(db, currentUser(res).id);
     res.clearCookie(SESSION_COOKIE, { path: "/" });
     res.status(204).end();
   });
 
   // The MCP server calls this to check a bearer token before it serves a request.
-  router.get("/auth/session", requireUser(db, jwtSecret), (_req, res) => {
-    res.json({ user_id: currentUser(res).id });
-  });
-
-  // Required contract: a fresh user with the given profile and a bearer token usable on /mcp.
-  router.post("/eval/token", async (req, res) => {
-    const user = await createEvalUser(db, evalTokenRequestSchema.parse(req.body));
-    res.json({ token: await signToken(jwtSecret, user, BEARER_TTL_SECONDS) });
+  router.get("/auth/session", (_req, res) => {
+    const body: SessionResponse = { user_id: currentUser(res).id };
+    res.json(body);
   });
 
   return router;

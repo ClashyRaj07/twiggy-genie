@@ -4,9 +4,9 @@ import { ALLERGENS, CITIES, VEG_TYPES } from "@twiggy/shared";
 import { getTableColumns, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { stripInstructions } from "../guardrails/untrusted-text.js";
-import type { Database } from "./client.js";
-import { dishes, restaurants } from "./schema.js";
+import type { Database } from "../../db/client.js";
+import { dishes, restaurants } from "../../db/schema.js";
+import { stripInstructions } from "../../guardrails/prompt-injection.js";
 
 // The dataset's own field names and ranges; a record that does not match stops the seed before anything is written.
 const restaurantRecord = z.object({

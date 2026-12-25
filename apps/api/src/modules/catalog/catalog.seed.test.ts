@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url";
 import { count, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Database } from "./client.js";
-import { dishes, restaurants } from "./schema.js";
-import { readCatalogFiles, seedCatalog } from "./seed.js";
-import { createTestDatabase } from "./test-database.js";
+import type { Database } from "../../db/client.js";
+import { dishes, restaurants } from "../../db/schema.js";
+import { createTestDatabase } from "../../testing/test-database.js";
+import { readCatalogFiles, seedCatalog } from "./catalog.seed.js";
 
-const datasetDir = fileURLToPath(new URL("../../../../data/twiggy_genie_v1", import.meta.url));
+const datasetDir = fileURLToPath(new URL("../../../../../data/twiggy_genie_v1", import.meta.url));
 
 let db: Database;
 let catalog: unknown;

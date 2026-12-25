@@ -1,33 +1,35 @@
+import type { ErrorResponse } from "@twiggy/shared";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../errors.js";
 
 export const notFoundHandler: RequestHandler = (req, res) => {
-  res.status(404).json({ error: { code: "not_found", message: `No route for ${req.method} ${req.path}` } });
+  const body: ErrorResponse = { error: { code: "not_found", message: `No route for ${req.method} ${req.path}` } };
+  res.status(404).json(body);
 };
 
 export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {
+  const [status, body] = toErrorResponse(err);
+  if (status === 500) console.error(err);
+  res.status(status).json(body);
+};
+
+function toErrorResponse(err: unknown): [number, ErrorResponse] {
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: { code: err.code, message: err.message } });
-    return;
+    return [err.status, { error: { code: err.code, message: err.message } }];
   }
   if (err instanceof ZodError) {
-    res.status(400).json({
-      error: {
-        code: "invalid_request",
-        message: "The request did not match the expected format.",
-        issues: err.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
-      },
-    });
-    return;
+    const issues = err.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
+    return [
+      400,
+      { error: { code: "invalid_request", message: "The request did not match the expected format.", issues } },
+    ];
   }
   if (isClientError(err)) {
-    res.status(err.status).json({ error: { code: "invalid_request", message: err.message } });
-    return;
+    return [err.status, { error: { code: "invalid_request", message: err.message } }];
   }
-  console.error(err);
-  res.status(500).json({ error: { code: "internal_error", message: "Something went wrong on our side." } });
-};
+  return [500, { error: { code: "internal_error", message: "Something went wrong on our side." } }];
+}
 
 // Express's body parser marks malformed or oversized bodies with a 4xx status.
 function isClientError(err: unknown): err is Error & { status: number } {

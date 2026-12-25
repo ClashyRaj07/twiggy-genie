@@ -79,6 +79,9 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ^2.6.0
         version: 2.6.0
+      '@twiggy/api':
+        specifier: workspace:^
+        version: link:../api
       '@types/express':
         specifier: ^5.0.6
         version: 5.0.6

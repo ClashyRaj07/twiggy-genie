@@ -2,8 +2,8 @@ import type { Cart, Order, OrderList, OrderPreview } from "@twiggy/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { orderPreviews, orders, restaurants } from "../../db/schema.js";
-import { startTestApp, type TestApp } from "../../test-app.js";
-import { SIMULATED_MINUTE_MS } from "./simulator.js";
+import { startTestApp, type TestApp } from "../../testing/test-app.js";
+import { SIMULATED_MINUTE_MS } from "./order-simulator.js";
 
 let app: TestApp;
 

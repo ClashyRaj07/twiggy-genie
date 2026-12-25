@@ -62,39 +62,9 @@ export const allergenListSchema = z.preprocess(
   z.array(z.enum(ALLERGENS)),
 );
 
-const budgetSchema = z.number().int().positive().max(100_000);
+export const budgetSchema = z.number().int().positive().max(100_000);
 
-// bcrypt reads only the first 72 bytes, so longer passwords would silently match on a prefix.
-const passwordSchema = z
-  .string()
-  .min(8)
-  .refine((password) => new TextEncoder().encode(password).length <= 72, "Password must be at most 72 bytes");
-
-const emailSchema = z.email().transform((email) => email.toLowerCase());
-
-export const evalTokenRequestSchema = z.object({
-  diet: dietSchema,
-  allergens: allergenListSchema.default([]),
-  city: citySchema,
-  budget: budgetSchema.nullish(),
-});
-
-export const evalTokenResponseSchema = z.object({ token: z.string() });
-
-export const signupRequestSchema = z.object({
-  email: emailSchema,
-  password: passwordSchema,
-  diet: dietSchema,
-  allergens: allergenListSchema.default([]),
-  city: citySchema,
-  address_line: z.string().trim().min(3).max(200),
-  budget: budgetSchema.nullish(),
-});
-
-export const loginRequestSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1).max(200),
-});
+export const addressLineSchema = z.string().trim().min(3).max(200);
 
 export const profileSchema = z.object({
   id: z.uuid(),
@@ -111,14 +81,11 @@ export const profileUpdateSchema = z
     diet: dietSchema,
     allergens: allergenListSchema,
     city: citySchema,
-    address_line: z.string().trim().min(3).max(200),
+    address_line: addressLineSchema,
     budget: budgetSchema.nullable(),
   })
   .partial()
   .refine((update) => Object.keys(update).length > 0, "Send at least one field to update");
 
 export type Profile = z.infer<typeof profileSchema>;
-export type SignupRequest = z.infer<typeof signupRequestSchema>;
-export type LoginRequest = z.infer<typeof loginRequestSchema>;
-export type EvalTokenRequest = z.infer<typeof evalTokenRequestSchema>;
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;

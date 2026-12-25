@@ -1,6 +1,6 @@
 import type { Allergen, Diet, VegType } from "@twiggy/shared";
 import { describe, expect, it } from "vitest";
-import { dishBlockReasons } from "./dietary.js";
+import { dishBlockReasons } from "./dietary-rules.js";
 
 const dish = (vegType: VegType, jainFriendly = false, allergens: Allergen[] = []) => ({
   vegType,

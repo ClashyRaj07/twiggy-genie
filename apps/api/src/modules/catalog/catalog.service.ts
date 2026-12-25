@@ -3,8 +3,8 @@ import { and, avg, eq } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { dishes, restaurants, type User } from "../../db/schema.js";
 import { AppError } from "../../errors.js";
-import { dishBlockReasons } from "../../guardrails/dietary.js";
-import { distanceKm, travelMinutes } from "./eta.js";
+import { dishBlockReasons } from "../../guardrails/dietary-rules.js";
+import { distanceKm, travelMinutes } from "./delivery-eta.js";
 
 type RestaurantRow = typeof restaurants.$inferSelect;
 type DishRow = typeof dishes.$inferSelect;

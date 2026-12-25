@@ -29,3 +29,8 @@ export function expectedDeliveryAt({ placedAt, etaMinutes }: OrderTiming): Date 
 export function reachedMilestones(order: OrderTiming, now: Date): Milestone[] {
   return deliverySchedule(order).filter((milestone) => milestone.at <= now);
 }
+
+// Cancelling closes when the kitchen starts preparing: 3 simulated minutes, 30 real seconds after placing.
+export function canCancel(status: OrderStatus): boolean {
+  return status === "PLACED" || status === "ACCEPTED";
+}

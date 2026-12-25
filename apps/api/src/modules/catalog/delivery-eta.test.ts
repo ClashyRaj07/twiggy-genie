@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceKm, travelMinutes } from "./eta.js";
+import { distanceKm, travelMinutes } from "./delivery-eta.js";
 
 describe("delivery ETA", () => {
   it("measures straight-line distance in kilometres", () => {

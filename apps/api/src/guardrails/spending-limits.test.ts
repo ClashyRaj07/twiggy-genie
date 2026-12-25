@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reconfirmationReasons } from "./spending.js";
+import { reconfirmationReasons } from "./spending-limits.js";
 
 describe("reconfirmationReasons", () => {
   it("needs no second yes within the budget and up to ₹2,000", () => {

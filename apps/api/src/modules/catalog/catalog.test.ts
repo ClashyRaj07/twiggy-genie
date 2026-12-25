@@ -2,7 +2,7 @@ import type { Menu, SearchResult } from "@twiggy/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dishes, restaurants } from "../../db/schema.js";
-import { startTestApp, type TestApp } from "../../test-app.js";
+import { startTestApp, type TestApp } from "../../testing/test-app.js";
 
 let app: TestApp;
 

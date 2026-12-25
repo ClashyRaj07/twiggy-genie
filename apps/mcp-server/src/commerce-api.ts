@@ -1,22 +1,15 @@
-import { z } from "zod";
+import { type ErrorCode, errorResponseSchema } from "@twiggy/shared";
+import type { z } from "zod";
 
 // A refusal or failure from the Commerce API, carried to the MCP client as the tool's error.
 export class CommerceApiError extends Error {
-  readonly code: string;
+  readonly code: ErrorCode;
 
-  constructor(code: string, message: string) {
+  constructor(code: ErrorCode, message: string) {
     super(message);
     this.code = code;
   }
 }
-
-const errorBodySchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-    issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
-  }),
-});
 
 type Method = "GET" | "POST" | "PUT";
 
@@ -46,7 +39,7 @@ export function commerceApi(apiUrl: string, token: string) {
     }
 
     if (!res.ok) {
-      const failure = errorBodySchema.safeParse(json);
+      const failure = errorResponseSchema.safeParse(json);
       if (!failure.success) {
         throw new CommerceApiError("commerce_api_error", `Twiggy answered with HTTP ${res.status}.`);
       }

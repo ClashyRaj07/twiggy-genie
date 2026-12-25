@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deliverySchedule, expectedDeliveryAt, reachedMilestones, SIMULATED_MINUTE_MS } from "./simulator.js";
+import { deliverySchedule, expectedDeliveryAt, reachedMilestones, SIMULATED_MINUTE_MS } from "./order-simulator.js";
 
 const placedAt = new Date("2026-12-25T12:00:00.000Z");
 const order = { placedAt, prepMinutes: 15, etaMinutes: 27 };

@@ -1,20 +1,18 @@
-import { ORDER_STATUSES, type Order, type OrderList, type OrderStatus } from "@twiggy/shared";
+import type { Order, OrderList } from "@twiggy/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
 import { orderEvents, orderItems, orders, restaurants, type User } from "../../db/schema.js";
 import { AppError } from "../../errors.js";
-import { expectedDeliveryAt, reachedMilestones } from "./simulator.js";
+import { canCancel, reachedMilestones } from "./order-simulator.js";
+import { toOrder } from "./orders.mapper.js";
 
 type OrderRow = typeof orders.$inferSelect;
-type ItemSnapshot = { dishId: string; name: string; unitPriceRupees: number; quantity: number };
 
 const RECENT_ORDERS = 10;
-// Cancelling closes when the kitchen starts preparing: 3 simulated minutes, 30 real seconds after placing.
-const CANCELLABLE: readonly OrderStatus[] = ["PLACED", "ACCEPTED"];
 
 export async function getOrder(db: Database, user: User, orderId: string): Promise<Order> {
   const order = await db.transaction(async (tx) => advance(tx, await lockOrder(tx, user, orderId)));
-  return (await orderDetails(db, [order]))(order);
+  return (await orderFormatter(db, [order]))(order);
 }
 
 // The user's most recent orders, newest first: the basis for tracking and for "your usual".
@@ -31,7 +29,7 @@ export async function listOrders(db: Database, user: User): Promise<OrderList> {
     for (const row of rows) advanced.push(await advance(tx, row));
     return advanced;
   });
-  const describe = await orderDetails(db, recent);
+  const describe = await orderFormatter(db, recent);
   return { orders: recent.map(describe) };
 }
 
@@ -40,7 +38,7 @@ export async function cancelOrder(db: Database, user: User, orderId: string): Pr
     const current = await advance(tx, await lockOrder(tx, user, orderId));
     // Cancelling twice changes nothing, so a retried request gets the same answer.
     if (current.status === "CANCELLED") return current;
-    if (!CANCELLABLE.includes(current.status)) {
+    if (!canCancel(current.status)) {
       throw new AppError(
         409,
         "order_not_cancellable",
@@ -51,17 +49,7 @@ export async function cancelOrder(db: Database, user: User, orderId: string): Pr
     await tx.update(orders).set({ status: "CANCELLED" }).where(eq(orders.id, current.id));
     return { ...current, status: "CANCELLED" as const };
   });
-  return (await orderDetails(db, [order]))(order);
-}
-
-export function toOrderItem(item: ItemSnapshot) {
-  return {
-    dish_id: item.dishId,
-    name: item.name,
-    price: item.unitPriceRupees,
-    quantity: item.quantity,
-    line_total: item.unitPriceRupees * item.quantity,
-  };
+  return (await orderFormatter(db, [order]))(order);
 }
 
 // Locking the row stops tracking and cancelling the same order from interleaving. Another user's order is not found.
@@ -91,7 +79,7 @@ async function advance(tx: Database, order: OrderRow): Promise<OrderRow> {
 }
 
 // Loads the items, timelines and restaurant names for a set of orders in three queries, then formats each order.
-async function orderDetails(db: Database, rows: OrderRow[]): Promise<(order: OrderRow) => Order> {
+async function orderFormatter(db: Database, rows: OrderRow[]): Promise<(order: OrderRow) => Order> {
   const orderIds = rows.map((row) => row.id);
   const [items, events, names] = await Promise.all([
     db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)).orderBy(orderItems.dishId),
@@ -103,21 +91,10 @@ async function orderDetails(db: Database, rows: OrderRow[]): Promise<(order: Ord
   ]);
   const restaurantNames = new Map(names.map((restaurant) => [restaurant.id, restaurant.name]));
 
-  return (order) => ({
-    id: order.id,
-    status: order.status,
-    restaurant: { id: order.restaurantId, name: restaurantNames.get(order.restaurantId) ?? order.restaurantId },
-    items: items.filter((item) => item.orderId === order.id).map(toOrderItem),
-    total: order.totalRupees,
-    eta_minutes: order.etaMinutes,
-    delivery_address: order.addressLine,
-    placed_at: order.placedAt.toISOString(),
-    expected_delivery_at: order.status === "CANCELLED" ? null : expectedDeliveryAt(order).toISOString(),
-    can_cancel: CANCELLABLE.includes(order.status),
-    // Lifecycle order rather than clock order: each status happens once, and CANCELLED always comes last.
-    timeline: events
-      .filter((event) => event.orderId === order.id)
-      .sort((a, b) => ORDER_STATUSES.indexOf(a.status) - ORDER_STATUSES.indexOf(b.status))
-      .map((event) => ({ status: event.status, at: event.occurredAt.toISOString() })),
-  });
+  return (order) =>
+    toOrder(order, {
+      restaurantName: restaurantNames.get(order.restaurantId) ?? order.restaurantId,
+      items: items.filter((item) => item.orderId === order.id),
+      events: events.filter((event) => event.orderId === order.id),
+    });
 }

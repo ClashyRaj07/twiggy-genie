@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { stripInstructions } from "./untrusted-text.js";
+import { stripInstructions } from "./prompt-injection.js";
 
 const datasetFile = new URL("../../../../data/twiggy_genie_v1/restaurants.json", import.meta.url);
 
