@@ -50,6 +50,8 @@ export const users = pgTable(
   ],
 );
 
+export type User = typeof users.$inferSelect;
+
 export const restaurants = pgTable(
   "restaurants",
   {

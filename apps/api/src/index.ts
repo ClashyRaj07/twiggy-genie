@@ -1,17 +1,8 @@
-import express from "express";
 import { env } from "./config/env.js";
-import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { createApp } from "./create-app.js";
+import { createDatabase } from "./db/client.js";
 
-const app = express();
-app.disable("x-powered-by");
-app.use(express.json());
-
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", service: "commerce-api" });
-});
-
-app.use(notFoundHandler);
-app.use(errorHandler);
+const app = createApp({ db: createDatabase(env.DATABASE_URL), jwtSecret: env.JWT_SECRET });
 
 export default app;
 

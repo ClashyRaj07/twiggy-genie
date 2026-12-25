@@ -89,7 +89,7 @@ Every tool maps to one Commerce API endpoint. Input and output schemas come from
 
 | Tool | Endpoint | Behaviour |
 | --- | --- | --- |
-| `search_restaurants` | `GET /api/restaurants` | Filters: city, cuisine, dish diet, max price, min rating, max ETA, spice range, text query. Returns open and closed restaurants (closed ones marked) with their matching dishes. The user's diet and allergens always apply |
+| `search_restaurants` | `GET /api/restaurants` | Filters: city, cuisine, vegetarian only, max price, min rating, max ETA, spice range, text query. Returns open restaurants with their best five matching dishes; `include_closed` adds closed ones, marked. The user's diet and allergens always apply |
 | `get_menu` | `GET /api/restaurants/:id/menu` | Every dish, each marked `allowed` or `blocked` for this user with the reason |
 | `add_to_cart` | `PUT /api/cart/items/:dishId` | **Sets** the dish's quantity (0 to 20); 0 removes it. This is how "make it two" and "swap the paneer" work |
 | `view_cart` | `GET /api/cart` | Items, total, ETA and budget status |
@@ -244,8 +244,9 @@ rejected with `400` and the list of valid values. The rules apply in search resu
 
 ### Delivery ETA
 
-- The user's location is their address coordinates. Eval users, who give only a city, are placed at the city centre,
-  computed as the mean of that city's restaurant coordinates.
+- Every user is placed at their city's centre, computed as the mean of that city's restaurant coordinates; the address
+  line is kept for display and the order. Eval users give only a city, and a geocoder for customer addresses would
+  need a paid or rate-limited service, so the city centre is the location for everyone.
 - Travel time is the straight-line (haversine) distance at an average city speed of 20 km/h:
   `travel_minutes = ceil(distance_km × 3)`.
 - A dish's ETA is `prep_minutes + travel_minutes`; an order's ETA uses the longest prep time in the cart. At this speed,
