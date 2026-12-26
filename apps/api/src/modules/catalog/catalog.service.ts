@@ -9,7 +9,8 @@ import { distanceKm, travelMinutes } from "./delivery-eta.js";
 type RestaurantRow = typeof restaurants.$inferSelect;
 type DishRow = typeof dishes.$inferSelect;
 
-const DISHES_PER_RESTAURANT = 5;
+// Enough to choose from, while keeping each result small for the models reading it.
+const DISHES_PER_RESTAURANT = 3;
 
 export async function searchRestaurants(db: Database, user: User, search: RestaurantSearch): Promise<SearchResult> {
   const rows = await db
@@ -23,10 +24,13 @@ export async function searchRestaurants(db: Database, user: User, search: Restau
       ),
     );
 
+  // Dishes the user must not eat never appear in results, whatever the filters ask for.
+  const candidates = rows.filter(
+    ({ dish, restaurant }) => matchesFilters(search, dish, restaurant) && dishBlockReasons(user, dish).length === 0,
+  );
+
   const matches = new Map<string, { restaurant: RestaurantRow; distance: number; dishes: Dish[] }>();
-  for (const { dish, restaurant } of rows) {
-    // Dishes the user must not eat never appear in results, whatever the filters ask for.
-    if (!matchesFilters(search, dish, restaurant) || dishBlockReasons(user, dish).length > 0) continue;
+  for (const { dish, restaurant } of search.query ? matchQuery(candidates, search.query) : candidates) {
     const distance = distanceKm(user, restaurant);
     const etaMinutes = dish.prepMinutes + travelMinutes(distance);
     if (search.max_eta_minutes !== undefined && etaMinutes > search.max_eta_minutes) continue;
@@ -82,11 +86,23 @@ function matchesFilters(search: RestaurantSearch, dish: DishRow, restaurant: Res
   if (search.min_rating !== undefined && restaurant.rating < search.min_rating) return false;
   if (search.min_spice !== undefined && dish.spiceLevel < search.min_spice) return false;
   if (search.max_spice !== undefined && dish.spiceLevel > search.max_spice) return false;
-  if (search.query) {
-    const query = search.query.toLowerCase();
-    return [dish.name, restaurant.name, restaurant.cuisine].some((text) => text.toLowerCase().includes(query));
-  }
   return true;
+}
+
+// A query names food first: dishes whose names contain every word ("paneer biryanis" finds Paneer Biryani). Only when
+// no dish matches is it read as a restaurant name or cuisine, because restaurant names here say little about the food:
+// "Biryani Express 31" serves desserts.
+function matchQuery<Row extends { dish: DishRow; restaurant: RestaurantRow }>(rows: Row[], query: string): Row[] {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word));
+  const mentions = (text: string) => words.every((word) => text.toLowerCase().includes(word));
+  const byDish = rows.filter(({ dish }) => mentions(dish.name));
+  return byDish.length > 0
+    ? byDish
+    : rows.filter(({ restaurant }) => mentions(restaurant.name) || mentions(restaurant.cuisine));
 }
 
 function toRestaurant(restaurant: RestaurantRow, distance: number): Restaurant {

@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "dev": "pnpm --recursive --parallel dev",
+    "dev": "pnpm --filter @twiggy/shared build && pnpm --parallel --filter \"@twiggy/*\" --filter \"!@twiggy/shared\" dev",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "pnpm --recursive typecheck",

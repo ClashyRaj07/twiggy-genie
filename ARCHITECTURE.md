@@ -92,7 +92,7 @@ yes; treat catalogue text as data), which clients that support them pass to thei
 
 | Tool | Endpoint | Behaviour |
 | --- | --- | --- |
-| `search_restaurants` | `GET /api/restaurants` | Filters: city, cuisine, vegetarian only, max price, min rating, max ETA, spice range, text query. Returns open restaurants with their best five matching dishes; `include_closed` adds closed ones, marked. The user's diet and allergens always apply |
+| `search_restaurants` | `GET /api/restaurants` | Filters: city, cuisine, vegetarian only, max price, min rating, max ETA, spice range, text query. Returns open restaurants (5 by default, up to 20) with their best three matching dishes; `include_closed` adds closed ones, marked. The user's diet and allergens always apply |
 | `get_menu` | `GET /api/restaurants/:id/menu` | Every dish, each marked `allowed` or `blocked` for this user with the reason |
 | `add_to_cart` | `PUT /api/cart/items/:dishId` | **Sets** the dish's quantity (0 to 20, default 1); 0 removes it. This is how "make it two" and "swap the paneer" work |
 | `view_cart` | `GET /api/cart` | Items, total, ETA and budget status |
@@ -345,12 +345,29 @@ flowchart LR
   pause --> message
 ```
 
-- **Confirmation in code.** A `place_order` call from the model is routed to a gate node. The gate pauses the graph
-  (LangGraph `interrupt`) with the preview on screen and resumes only on an explicit yes. The server-side confirmation id
-  backs this up.
-- **Models.** Two Groq models, then an OpenRouter free model, chained with LangChain `withFallbacks`. Groq's limits are
-  per model, so the second Groq model has its own quota. The exact model ids are listed in the README with the eval
-  results.
+- **Confirmation in code.** Ordering always passes through a gate node. The graph routes there as soon as an order is
+  previewed (and also when the model calls `place_order`), so the card appears whether or not the model remembers to
+  ask. The gate pauses the graph (LangGraph `interrupt`) with the preview on screen and resumes only on an explicit
+  yes: the card's button, or a typed reply from a short list of plain yeses ("yes", "haan", "go ahead"). Anything else,
+  such as "make it two", goes back to the model as the user's next message; "Not now" ends the turn. Above the budget
+  or ₹2,000 the gate pauses a second time with the reasons. The gate, not the model, builds the `place_order` call: the
+  previewed confirmation id, with `reconfirmed` only after that second yes. A preview is offered once, and the
+  server-side confirmation id backs all of this up.
+- **Models.** Two free Groq models (`openai/gpt-oss-120b`, then `openai/gpt-oss-20b`; Groq's limits are per model, so
+  each has its own quota) and one OpenRouter model, chained with LangChain `withFallbacks`. The OpenRouter model is a
+  setting. In development it is the free `openrouter/free` router, tried last. On the live link it is `openai/gpt-oss-120b`
+  from paid providers, tried first with medium reasoning effort, so answers do not degrade when Groq's per-minute limit is
+  hit; it costs about $0.001 a turn, and the free Groq models stand behind it. The OpenRouter key carries a credit cap
+  set in OpenRouter.
+- **Token budget.** Groq's free tier allows 8,000 tokens a minute per model, and a call carries about 2,600 before
+  any conversation. So earlier turns' tool results are shortened to restaurant and dish ids, names and prices before each call
+  (hiding them outright made the model invent answers instead of searching again), reasoning effort is
+  low, searches return 5 restaurants with 3 dishes each, and an order takes three model calls. When every model is
+  rate-limited, Genie waits once for the provider's `retry-after` (up to 20 seconds) before telling the user to retry.
+  OpenRouter calls ask for low reasoning effort with a 4,096-token reply budget, because some free models reason at
+  length and can run out of room before answering; an empty reply is retried once, then reported as an error. Tested
+  live, the free router answered correctly but took minutes and guessed parameter names, so it is a development-only
+  fallback; the live link sets `OPENROUTER_MODEL` to `openai/gpt-oss-120b`.
 - **State.** Conversations are checkpointed in Postgres (`genie` schema), so multi-turn edits survive across serverless
   requests.
 - **Context.** Each conversation starts with the profile, the IST time of day and the weather for the user's city from

@@ -84,6 +84,26 @@ describe("restaurant search", () => {
     expect(withClosed.restaurants.find((restaurant) => restaurant.id === closed?.id)).toMatchObject({ is_open: false });
   });
 
+  it("matches a query against dish names first, word by word and with plurals", async () => {
+    const token = await app.evalToken({ diet: "nonveg", allergens: [], city: "Mumbai" });
+    const found = allDishes(await search(token, "?query=chicken%20biryanis&limit=20"));
+
+    expect(found.length).toBeGreaterThan(0);
+    for (const dish of found) expect(dish.name).toMatch(/chicken biryani/i);
+  });
+
+  it("reads a query as a restaurant name only when no dish matches it", async () => {
+    const [restaurant] = await app.db
+      .select()
+      .from(restaurants)
+      .where(and(eq(restaurants.city, "Pune"), eq(restaurants.isOpen, true)))
+      .limit(1);
+    const token = await app.evalToken({ diet: "nonveg", allergens: [], city: "Pune" });
+    const result = await search(token, `?query=${encodeURIComponent(restaurant?.name ?? "")}&limit=20`);
+
+    expect(result.restaurants.map((found) => found.id)).toContain(restaurant?.id);
+  });
+
   it("requires a token", async () => {
     expect((await app.request("/api/restaurants")).status).toBe(401);
   });

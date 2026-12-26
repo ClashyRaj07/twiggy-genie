@@ -10,7 +10,9 @@ export function registerCatalogTools(server: McpServer, api: CommerceApi): void 
     {
       description:
         "Search restaurants in the user's city. Returns open restaurants, each with its best matching dishes and a " +
-        "delivery ETA in minutes (prep time plus travel). Every dish returned suits the user's diet and allergens.",
+        "delivery ETA in minutes (prep time plus travel). Every dish returned suits the user's diet and allergens. " +
+        "Use only the filters the user asked for; with no filters it shows what is on offer. If nothing matches, " +
+        "relax the least important filter and keep any dish or cuisine the user named.",
       inputSchema: restaurantSearchSchema,
       outputSchema: searchResultSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },

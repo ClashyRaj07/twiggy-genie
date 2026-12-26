@@ -43,21 +43,50 @@ export const restaurantSearchSchema = z
   .object({
     city: citySchema.describe("City to search; defaults to the user's city"),
     cuisine: z.string().trim().min(1).describe("Cuisine, for example North Indian or Chinese"),
-    query: z.string().trim().min(1).max(100).describe("Words to find in dish, restaurant or cuisine names"),
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe("A dish, ingredient or restaurant name, such as biryani or paneer. Not adjectives like spicy or light"),
     veg_only: flag.describe("Only vegetarian dishes. The user's own diet is always applied anyway"),
-    max_price: z.coerce.number().int().positive().describe("Highest price of a single dish, in rupees"),
+    max_price: z.coerce
+      .number()
+      .int()
+      .positive()
+      .describe(
+        "Highest price of a single dish, in rupees, when the user names one. Not their budget: Twiggy checks that at preview",
+      ),
     min_rating: z.coerce.number().min(0).max(5).describe("Lowest restaurant rating, 0 to 5"),
     max_eta_minutes: z.coerce
       .number()
       .int()
       .positive()
-      .describe("Latest acceptable delivery time in minutes: the dish's prep time plus travel"),
-    min_spice: z.coerce.number().int().min(0).max(5).describe("Lowest spice level, 0 (mild) to 5 (very hot)"),
-    max_spice: z.coerce.number().int().min(0).max(5).describe("Highest spice level, 0 (mild) to 5 (very hot)"),
+      .describe("Latest acceptable delivery time in minutes (prep plus travel), only when the user asks for one"),
+    min_spice: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .describe("Lowest spice level, 0 (mild) to 5 (very hot); spicy is 3 or more"),
+    max_spice: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .describe("Highest spice level, 0 (mild) to 5 (very hot); mild is 2 or less"),
     include_closed: flag.describe("Also list closed restaurants, marked is_open: false. They cannot take orders"),
   })
   .partial()
-  .extend({ limit: z.coerce.number().int().min(1).max(20).default(10).describe("Most restaurants to return") });
+  .extend({
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .default(5)
+      .describe("Most restaurants to return; raise it when the user wants more choices"),
+  });
 
 export const dishSchema = z.object({
   id: z.string(),

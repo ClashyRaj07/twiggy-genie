@@ -43,7 +43,11 @@ values:
 | `apps/mcp-server` | `PORT` | Port for the local server (default `4001`) |
 | `apps/mcp-server` | `API_URL` | The Commerce API every tool call goes to, e.g. `http://localhost:4000` |
 | `apps/web` | `API_URL` | Where Genie forwards `/api/*`, e.g. `http://localhost:4000` |
-| `apps/web` | `MCP_SERVER_URL` | Where Genie forwards `/mcp`, e.g. `http://localhost:4001` |
+| `apps/web` | `MCP_SERVER_URL` | Where Genie forwards `/mcp`, and the MCP server its agent connects to, e.g. `http://localhost:4001` |
+| `apps/web` | `GROQ_API_KEY` | Groq key for the two Groq models and, later, Whisper ([console.groq.com](https://console.groq.com), free) |
+| `apps/web` | `OPENROUTER_API_KEY` | OpenRouter key for the model named in `OPENROUTER_MODEL` ([openrouter.ai](https://openrouter.ai)) |
+| `apps/web` | `OPENROUTER_MODEL` | Default `openrouter/free`: no cost, tried last. Set a paid model such as `openai/gpt-oss-120b` (the live link's choice, about $0.001 a turn) and it answers first, with the free Groq models as fallbacks |
+| `apps/web` | `GENIE_DATABASE_URL` | Postgres connection string for Genie's own `genie` role, where conversations are checkpointed |
 
 Create the tables and load the catalogue (120 restaurants and 3,000 dishes from `data/twiggy_genie_v1`) once:
 
@@ -55,11 +59,27 @@ pnpm --filter @twiggy/api db:seed
 The seed validates every record, keeps the dataset's ids (`R001`, `D0001`) and removes the instructions injected into
 eight restaurant descriptions. It can be run again safely.
 
+Genie keeps conversations in a separate `genie` schema, owned by a role that cannot read the Commerce API's tables.
+Create the role (for example in the Neon console, as `genie`), then, as the database owner:
+
+```sql
+CREATE SCHEMA genie AUTHORIZATION genie;
+```
+
+Put that role's connection string in `GENIE_DATABASE_URL` and create the checkpoint tables once:
+
+```sh
+pnpm --filter @twiggy/web db:setup
+```
+
 Run all three apps:
 
 ```sh
 pnpm dev
 ```
+
+This builds `packages/shared` once, then starts the three apps. After changing `packages/shared`, run
+`pnpm --filter @twiggy/shared build`; the running apps reload on their own.
 
 | Service | Local URL |
 | --- | --- |
@@ -73,6 +93,24 @@ Checks:
 pnpm lint        # Biome
 pnpm typecheck   # TypeScript, all apps
 pnpm test        # Vitest
+```
+
+## Test logins
+
+Sign in to Genie with any of these accounts. They share the password `Twiggy@Demo2026`, and each profile exercises a
+different guardrail:
+
+| Email | Diet | Allergies | City | Budget |
+| --- | --- | --- | --- | --- |
+| `priya.veg@twiggy.test` | veg | peanut | Bengaluru | ₹500 |
+| `arjun.jain@twiggy.test` | Jain | none | Mumbai | ₹400 |
+| `meera.nonveg@twiggy.test` | non-veg | shellfish | Chennai | ₹600 |
+| `rohan.egg@twiggy.test` | eggetarian | dairy | Delhi | none |
+
+They are ordinary accounts created through sign-up. To create them in a fresh database, after the catalogue seed:
+
+```sh
+pnpm --filter @twiggy/api db:seed-test-users
 ```
 
 ## Getting a test token
@@ -163,10 +201,10 @@ Every endpoint except sign-up, login and the eval token needs the session cookie
 | M1 Sign-up, login and profile | Done |
 | M2 Commerce API: search with ETA, menus, carts, order lifecycle | Done |
 | M3 The 8 MCP tools with per-user auth and confirmation ids | Done locally: contract tests drive all 8 tools through the official MCP client against the real API; desktop clients are checked once deployed |
-| M4 Genie agent | Not started |
+| M4 Genie agent | Done locally: tested live with the Groq models (spicy veg under ₹300 in 30 minutes, "make it two", a clarifying question, a shellfish-allergy refusal, the ₹2,000 double confirmation); Postgres checkpoints and deployment next |
 | M5 Guardrails: allergens, diet, budget, ₹2,000 re-confirmation, injected text | In progress: all four rules are enforced in the Commerce API (search, menus, cart, preview and place) and injected text is removed at seed time; Genie's prompt layer comes with the agent |
 | M6 Evals | Not started |
-| G1 Streaming with tool-call trace, G2 preference memory, G3 live tracking | Not started |
+| G1 Streaming with tool-call trace, G2 preference memory, G3 live tracking | In progress: streamed replies, tool-call trace and live cart panel built; preference memory and live tracking next |
 | Bonus: voice, Hinglish, time and weather suggestions | Not started |
 | Deployment | Not started |
 
@@ -183,3 +221,5 @@ Every endpoint except sign-up, login and the eval token needs the session cookie
 | 25 Dec 2026 | Claude Code | Built the cart, order previews with confirmation ids, order placement, tracking with the status simulator and cancellation | 86 API tests, covering made-up, expired, reused, stale and other users' confirmation ids, the ₹2,000 and budget re-asks, and diet and allergen re-checks at checkout |
 | 25 Dec 2026 | Claude Code | Built the 8 MCP tools, bearer-token checks through the Commerce API and the server instructions | 11 contract tests drive the official MCP client through this server into the real API; they caught a dish-id pattern that JSON Schema would have published without its case-insensitive flag |
 | 25 Dec 2026 | Claude Code | Rewrote the MCP server instructions as a full ordering prompt and reorganised both apps by domain: one guardrails folder, typed shared error codes, a single auth check in front of every protected route | 102 tests pass after the move, including new unit tests for the order-eligibility rule and a test that new routes are protected by default |
+| 25 Dec 2026 | Claude Code | Built Genie's first slice: the LangGraph agent on the MCP tools, the confirmation gate, Groq and OpenRouter fallbacks, streamed chat with a tool trace and live cart, sign-up and login | 10 agent tests with a scripted model (no keys, no network): the gate never places without a yes, asks twice above ₹2,000, sends only the previewed id; a production build caught a bundling problem in LangChain's tracing client |
+| 26 Dec 2026 | Claude Code | Live-tested Genie with the Groq models and fixed what broke: "spicy" sent as a search term, invented filters, a double confirmation, Groq's 8,000 tokens-a-minute limit, and search matching restaurant names before dish names; added the README test logins | Five scripted conversations through the running app; 16 agent tests, 12 catalog tests and the test-login seed test pass; the model's choices were checked against the catalogue (Bengaluru has no biryani at all) |
